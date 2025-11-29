@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Dashboard</title>
+    <link rel="stylesheet" href="/static/style.css">
+
+    <style>
+        body {
+            background: #0d0d0d;
+            color: white;
+            font-family: Arial, sans-serif;
+        }
+
+        /* Dashboard Cards */
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 18px;
+            margin-bottom: 25px;
+        }
+
+        .card {
+            background: #1e1e1e;
+            padding: 18px;
+            border-radius: 10px;
+            text-align: center;
+            color: white;
+            box-shadow: 0px 0px 10px #000;
+        }
+
+        .highlight {
+            background: #004d00;
+            border: 2px solid #00ff00;
+        }
+
+        .value, .count-value {
+            font-size: 26px;
+            font-weight: bold;
+        }
+
+        /* SHIFT BOXES */
+        .shift-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 20px;
+            margin-top: 25px;
+        }
+
+        .shift-box {
+            background: #1e1e1e;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            box-shadow: 0px 0px 8px #000;
+        }
+
+        .shift-title {
+            font-size: 22px;
+            margin-bottom: 10px;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            margin: 10px;
+            font-size: 18px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        .start {
+            background: green;
+            color: white;
+        }
+
+        .stop {
+            background: red;
+            color: white;
+        }
+    </style>
+
+<script>
+    function toggleSidebar() {
+        document.getElementById("sidebar").classList.toggle("show");
+        document.getElementById("backdrop").classList.toggle("show");
+    }
+
+    function startProduction() {
+        fetch("/start", { method: "POST" });
+    }
+
+    function stopProduction() {
+        fetch("/stop", { method: "POST" });
+    }
+
+    function formatTime(sec) {
+        let h = Math.floor(sec / 3600);
+        let m = Math.floor((sec % 3600) / 60);
+        let s = sec % 60;
+        return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    }
+
+    function updateDashboard() {
+        fetch("/update")
+            .then(r => r.json())
+            .then(data => {
+                document.getElementById("liveItem").innerText = data.current_item || "-";
+                document.getElementById("liveSec").innerText = data.time_in_sec || "-";
+                document.getElementById("liveCount").innerText = data.count || 0;
+                document.getElementById("targetCount").innerText = data.target_count || 0;
+                document.getElementById("runTime").innerText = formatTime(data.elapsed_seconds || 0);
+            });
+    }
+    setInterval(updateDashboard, 1000);
+
+    function updateShift() {
+        fetch("/current_shift")
+            .then(r => r.json())
+            .then(data => {
+                document.getElementById("currentShift").innerText = data.shift || "-";
+            });
+    }
+    setInterval(updateShift, 5000);
+</script>
+
+</head>
+<body>
+
+    <div class="backdrop" id="backdrop" onclick="toggleSidebar()"></div>
+
+    <div class="sidebar" id="sidebar">
+        <a href="/">📊 Dashboard</a>
+        <a href="/settings">⚙ Settings</a>
+        <a href="/report">📝 Report</a>
+    </div>
+
+    <div class="header">
+        <span class="menu-btn" onclick="toggleSidebar()">☰</span>
+        <h1>🏭 Production Monitoring System</h1>
+    </div>
+
+    <div class="main">
+
+        <!-- LIVE DASHBOARD CARDS -->
+        <div class="dashboard">
+
+            <div class="card">
+                <h3>Current Item</h3>
+                <p id="liveItem" class="value">-</p>
+            </div>
+
+            <div class="card">
+                <h3>Seconds / Item</h3>
+                <p id="liveSec" class="value">-</p>
+            </div>
+
+            <div class="card">
+                <h3>Target Count</h3>
+                <p id="targetCount" class="value">0</p>
+            </div>
+
+            <div class="card highlight">
+                <h3>Production Count</h3>
+                <p id="liveCount" class="count-value">0</p>
+            </div>
+
+            <div class="card">
+                <h3>Elapsed Time</h3>
+                <p id="runTime" class="value">00:00:00</p>
+            </div>
+
+            <div class="card">
+                <h3>Current Shift</h3>
+                <p id="currentShift" class="value">-</p>
+            </div>
+
+        </div>
+
+        <!-- SHIFT SUMMARY BOXES -->
+        <h2 style="color:white; margin-top:20px;">Shift-wise Production Summary</h2>
+
+        <div class="shift-container">
+
+            <!-- Shift A -->
+            <div class="shift-box">
+                <h3 class="shift-title" style="color:#4CAF50;">Shift A</h3>
+                <p><b>Total Count:</b> {{ shift_totals['A'].count }}</p>
+                {% set ha = shift_totals['A'].time // 3600 %}
+                {% set ma = (shift_totals['A'].time % 3600) // 60 %}
+                {% set sa = shift_totals['A'].time % 60 %}
+                <p><b>Total Time:</b> {{ "%02d:%02d:%02d"|format(ha, ma, sa) }}</p>
+            </div>
+
+            <!-- Shift B -->
+            <div class="shift-box">
+                <h3 class="shift-title" style="color:#2196F3;">Shift B</h3>
+                <p><b>Total Count:</b> {{ shift_totals['B'].count }}</p>
+                {% set hb = shift_totals['B'].time // 3600 %}
+                {% set mb = (shift_totals['B'].time % 3600) // 60 %}
+                {% set sb = shift_totals['B'].time % 60 %}
+                <p><b>Total Time:</b> {{ "%02d:%02d:%02d"|format(hb, mb, sb) }}</p>
+            </div>
+
+            <!-- Shift C -->
+            <div class="shift-box">
+                <h3 class="shift-title" style="color:#FF9800;">Shift C</h3>
+                <p><b>Total Count:</b> {{ shift_totals['C'].count }}</p>
+                {% set hc = shift_totals['C'].time // 3600 %}
+                {% set mc = (shift_totals['C'].time % 3600) // 60 %}
+                {% set sc = shift_totals['C'].time % 60 %}
+                <p><b>Total Time:</b> {{ "%02d:%02d:%02d"|format(hc, mc, sc) }}</p>
+            </div>
+
+        </div>
+
+        <!-- BUTTONS -->
+        <div style="margin-top:25px; text-align:center;">
+            <button class="btn start" onclick="startProduction()">Start</button>
+            <button class="btn stop" onclick="stopProduction()">Stop</button>
+        </div>
+
+    </div>
+
+</body>
+</html>
